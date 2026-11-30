@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-30
+
 ### Added
 
-- `osc7501` config key. When `true`, hooks also write each state change to
-  the agent's terminal as an OSC 7501 program status report with a fixed
-  message per state, so any terminal or tmux build that supports the
-  protocol can show per-pane agent state without a polling consumer. Off by
-  default.
+- `osc7501` config key. When `true` (and `enabled` is `true`), hooks also
+  write state changes to the agent's terminal as an OSC 7501 program status
+  report with a fixed message per state, so any terminal or tmux build that
+  supports the protocol can show per-pane agent state without a polling
+  consumer. A repeat of the same state is not re-sent, and a report that
+  arrives after the state has moved on is dropped. Off by default.
 - `osc7501_agents` config key choosing which agents report. By default it
   leaves out agents that already report OSC 7501 themselves, so today only
   Cortex Code and Gemini CLI hooks report. `ai-attn doctor` prints the list
@@ -268,6 +271,7 @@ Initial public release.
 - CI pipeline with formatting, linting, and test checks
 - Automated multi-platform release builds via GitHub Actions
 
+[0.7.0]: https://github.com/cosmicbuffalo/ai-attn/releases/tag/v0.7.0
 [0.6.1]: https://github.com/cosmicbuffalo/ai-attn/releases/tag/v0.6.1
 [0.6.0]: https://github.com/cosmicbuffalo/ai-attn/releases/tag/v0.6.0
 [0.5.0]: https://github.com/cosmicbuffalo/ai-attn/releases/tag/v0.5.0
