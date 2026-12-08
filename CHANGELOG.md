@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A Claude Code (and Cortex Code) `SessionStart` hook. When `/clear` starts
+  a new conversation, it records the new session id at once, with an empty
+  state and reason `SessionStart:clear`, so tools such as pmux can tell the
+  pane now runs a different conversation before its first prompt. Other
+  `SessionStart` sources (startup, resume, compact) write nothing. Run
+  `ai-attn setup` to install the new hook.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

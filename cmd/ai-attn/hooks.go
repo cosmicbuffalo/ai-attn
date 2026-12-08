@@ -144,6 +144,19 @@ func hookClaudeShaped(agent, hookPayload string, stderr io.Writer) int {
 	case "SessionEnd":
 		endSession(agent, sessionID, stderr)
 		return exitOK
+	case "SessionStart":
+		// `/clear` ends one conversation (its SessionEnd removes that
+		// record) and starts another under a new session_id in the same
+		// process. Record the new one at once, with an empty state, so
+		// consumers such as pmux learn which conversation the pane now runs
+		// before its first prompt. Other sources are skipped: a startup or
+		// resume replaces nothing, and compact can fire in the middle of a
+		// turn, where an empty state would hide that the agent is working.
+		if stringFromMap(payload, "source") != "clear" {
+			return exitOK
+		}
+		state = ""
+		reason = "SessionStart:clear"
 	default:
 		return exitOK
 	}

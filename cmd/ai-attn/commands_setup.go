@@ -22,6 +22,7 @@ var claudeHookEvents = []string{
 	"UserPromptSubmit",
 	"ElicitationResult",
 	"SessionEnd",
+	"SessionStart",
 	"PreToolUse",
 	"PostToolUse",
 	"PostToolUseFailure",

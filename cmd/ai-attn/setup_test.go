@@ -99,7 +99,7 @@ func TestSetupClaudeFreshInstall(t *testing.T) {
 	if rc != exitOK {
 		t.Fatalf("expected exit 0, got %d", rc)
 	}
-	if !strings.Contains(stdout, "installed 11 hooks") {
+	if !strings.Contains(stdout, "installed 12 hooks") {
 		t.Fatalf("unexpected output: %s", stdout)
 	}
 

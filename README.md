@@ -194,7 +194,7 @@ Create the default config file at `~/.config/ai-attn/config.toml` if it doesn't 
 
 Install ai-attn hooks into an agent's config file. With no argument, auto-detects installed agents (`claude`, `codex`, `opencode`, `muse`, `cortex`, `gemini`, `agy`, `copilot`, `grok`, `pi`, `omp`) by checking for their config directories and sets up those found. Supported explicit subjects:
 
-- `claude` — writes 11 hook entries into `~/.claude/settings.json`
+- `claude` — writes 12 hook entries into `~/.claude/settings.json`
 - `codex` — writes `UserPromptSubmit`, `PermissionRequest`, `PreToolUse`, `PostToolUse`, and `Stop` hooks into `~/.codex/config.toml`, as a block between `# ai-attn Codex hooks begin` and `# ai-attn Codex hooks end` so the file's comments and other tools' hooks are untouched. ai-attn hooks left in `~/.codex/hooks.json` by older versions are moved, since Codex warns when hooks come from both files. Codex asks you to approve the moved hooks once (`/hooks`)
 - `opencode` — appends the bundled plugin path to the `plugin` array in `~/.config/opencode/opencode.jsonc`
 - `cortex` — writes Claude-shaped hook entries into `~/.snowflake/cortex/hooks.json`, preserving other hooks

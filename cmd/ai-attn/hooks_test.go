@@ -528,6 +528,37 @@ func TestHookClaudeSessionEndRemovesState(t *testing.T) {
 	}
 }
 
+// TestHookClaudeSessionStartClearRecordsNewSession verifies that /clear's
+// SessionStart writes a stateless record for the new conversation, while the
+// other sources write nothing.
+func TestHookClaudeSessionStartClearRecordsNewSession(t *testing.T) {
+	withTempHome(t)
+	var stdout, stderr bytes.Buffer
+	for _, source := range []string{"startup", "resume", "compact", ""} {
+		id := "ss-" + source
+		payload := `{"hook_event_name":"SessionStart","session_id":"` + id + `","cwd":"/work","source":"` + source + `"}`
+		rc := run([]string{"hook", "--agent", "claude"}, strings.NewReader(payload), &stdout, &stderr)
+		if rc != exitOK {
+			t.Fatalf("hook SessionStart source=%q rc=%d stderr=%s", source, rc, stderr.String())
+		}
+		if _, err := os.Stat(stateFile(sessionKey("claude", id, "", ""))); !os.IsNotExist(err) {
+			t.Fatalf("SessionStart source=%q must not write a record, err=%v", source, err)
+		}
+	}
+
+	rc := run([]string{"hook", "--agent", "claude"}, strings.NewReader(`{"hook_event_name":"SessionStart","session_id":"ss-new","cwd":"/work","source":"clear"}`), &stdout, &stderr)
+	if rc != exitOK {
+		t.Fatalf("hook SessionStart clear rc=%d stderr=%s", rc, stderr.String())
+	}
+	record, err := readRecord(stateFile(sessionKey("claude", "ss-new", "", "")))
+	if err != nil {
+		t.Fatalf("expected a record for the cleared session: %v", err)
+	}
+	if record.State != "" || record.Reason != "SessionStart:clear" || record.SessionID != "ss-new" || record.CWD != "/work" {
+		t.Fatalf("unexpected record after /clear: %+v", record)
+	}
+}
+
 // TestHookClaudeStopFailureSetsStoppedState verifies that StopFailure sets state=stopped.
 func TestHookClaudeStopFailureSetsStoppedState(t *testing.T) {
 	withTempHome(t)
