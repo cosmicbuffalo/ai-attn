@@ -147,16 +147,19 @@ func hookClaudeShaped(agent, hookPayload string, stderr io.Writer) int {
 	case "SessionStart":
 		// `/clear` ends one conversation (its SessionEnd removes that
 		// record) and starts another under a new session_id in the same
-		// process. Record the new one at once, with an empty state, so
-		// consumers such as pmux learn which conversation the pane now runs
-		// before its first prompt. Other sources are skipped: a startup or
-		// resume replaces nothing, and compact can fire in the middle of a
+		// process; `/resume`, `--resume` and `--continue` switch the process
+		// to another conversation. Record the conversation the pane now runs
+		// at once, with an empty state, so consumers such as pmux learn it
+		// before its first prompt. Startup is skipped: a new conversation
+		// has nothing to report before its first prompt. Compact is skipped
+		// because it keeps the conversation and can fire in the middle of a
 		// turn, where an empty state would hide that the agent is working.
-		if stringFromMap(payload, "source") != "clear" {
+		startSource := stringFromMap(payload, "source")
+		if startSource != "clear" && startSource != "resume" {
 			return exitOK
 		}
 		state = ""
-		reason = "SessionStart:clear"
+		reason = "SessionStart:" + startSource
 	default:
 		return exitOK
 	}

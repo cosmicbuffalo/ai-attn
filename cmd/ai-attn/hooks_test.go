@@ -528,13 +528,13 @@ func TestHookClaudeSessionEndRemovesState(t *testing.T) {
 	}
 }
 
-// TestHookClaudeSessionStartClearRecordsNewSession verifies that /clear's
-// SessionStart writes a stateless record for the new conversation, while the
-// other sources write nothing.
+// TestHookClaudeSessionStartClearRecordsNewSession verifies that the
+// SessionStart of /clear and of a resume writes a stateless record for the
+// conversation the pane now runs, while the other sources write nothing.
 func TestHookClaudeSessionStartClearRecordsNewSession(t *testing.T) {
 	withTempHome(t)
 	var stdout, stderr bytes.Buffer
-	for _, source := range []string{"startup", "resume", "compact", ""} {
+	for _, source := range []string{"startup", "compact", ""} {
 		id := "ss-" + source
 		payload := `{"hook_event_name":"SessionStart","session_id":"` + id + `","cwd":"/work","source":"` + source + `"}`
 		rc := run([]string{"hook", "--agent", "claude"}, strings.NewReader(payload), &stdout, &stderr)
@@ -556,6 +556,18 @@ func TestHookClaudeSessionStartClearRecordsNewSession(t *testing.T) {
 	}
 	if record.State != "" || record.Reason != "SessionStart:clear" || record.SessionID != "ss-new" || record.CWD != "/work" {
 		t.Fatalf("unexpected record after /clear: %+v", record)
+	}
+
+	rc = run([]string{"hook", "--agent", "claude"}, strings.NewReader(`{"hook_event_name":"SessionStart","session_id":"ss-resumed","cwd":"/work","source":"resume"}`), &stdout, &stderr)
+	if rc != exitOK {
+		t.Fatalf("hook SessionStart resume rc=%d stderr=%s", rc, stderr.String())
+	}
+	record, err = readRecord(stateFile(sessionKey("claude", "ss-resumed", "", "")))
+	if err != nil {
+		t.Fatalf("expected a record for the resumed session: %v", err)
+	}
+	if record.State != "" || record.Reason != "SessionStart:resume" || record.SessionID != "ss-resumed" || record.CWD != "/work" {
+		t.Fatalf("unexpected record after a resume: %+v", record)
 	}
 }
 
