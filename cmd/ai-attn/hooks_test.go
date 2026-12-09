@@ -530,11 +530,12 @@ func TestHookClaudeSessionEndRemovesState(t *testing.T) {
 
 // TestHookClaudeSessionStartClearRecordsNewSession verifies that the
 // SessionStart of /clear and of a resume writes a stateless record for the
-// conversation the pane now runs, while the other sources write nothing.
+// conversation the pane now runs, while compact (and a missing source)
+// writes nothing.
 func TestHookClaudeSessionStartClearRecordsNewSession(t *testing.T) {
 	withTempHome(t)
 	var stdout, stderr bytes.Buffer
-	for _, source := range []string{"startup", "compact", ""} {
+	for _, source := range []string{"compact", ""} {
 		id := "ss-" + source
 		payload := `{"hook_event_name":"SessionStart","session_id":"` + id + `","cwd":"/work","source":"` + source + `"}`
 		rc := run([]string{"hook", "--agent", "claude"}, strings.NewReader(payload), &stdout, &stderr)

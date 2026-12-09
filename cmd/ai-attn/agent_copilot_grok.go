@@ -27,7 +27,13 @@ var copilotHookEvents = []struct{ event, matcher string }{
 	{"notification", "permission_prompt|elicitation_dialog"},
 	{"agentStop", ""},
 	{"sessionEnd", ""},
+	{"sessionStart", ""},
 }
+
+// Copilot's sessionStart sources. /clear and /new start a new session (and a
+// new id) and report source new; /new and /resume leave the old session
+// running in the background, so its hooks can still arrive from this pane.
+var copilotStartKinds = map[string]string{"new": startNew, "resume": startResume, "startup": startStartup}
 
 func copilotHome() string {
 	return envDir("COPILOT_HOME", filepath.Join(homeDir(), ".copilot"))
@@ -74,6 +80,16 @@ func hookCopilot(hookPayload, event string, stderr io.Writer) int {
 	case "sessionEnd", "SessionEnd":
 		endSession("copilot", sessionID, stderr)
 		return exitOK
+	case "sessionStart", "SessionStart":
+		// A subagent's session is not the conversation the pane runs.
+		if stringFromMap(payload, "agentId") != "" || stringFromMap(payload, "agent_id") != "" {
+			return exitOK
+		}
+		id := stringFromMap(payload, "sessionId")
+		if id == "" {
+			id = stringFromMap(payload, "session_id")
+		}
+		return writeSessionStart("copilot", id, cwd, copilotStartKinds[stringFromMap(payload, "source")], stderr)
 	default:
 		return exitOK
 	}
@@ -134,7 +150,13 @@ var grokHookEvents = []struct{ event, matcher string }{
 	{"StopCancelled", ""},
 	{"StopFailure", ""},
 	{"SessionEnd", ""},
+	{"SessionStart", ""},
 }
+
+// Grok's SessionStart sources: new for a session with no history (at launch,
+// and on /new or its alias /clear, which create a new session at once), and
+// load for a resumed one.
+var grokStartKinds = map[string]string{"new": startNew, "load": startResume}
 
 func grokHome() string {
 	return envDir("GROK_HOME", filepath.Join(homeDir(), ".grok"))
@@ -195,6 +217,12 @@ func hookGrok(hookPayload string, stderr io.Writer) int {
 	case "SessionEnd":
 		endSession("grok", sessionID, stderr)
 		return exitOK
+	case "SessionStart":
+		id := stringFromMap(payload, "sessionId")
+		if id == "" {
+			id = stringFromMap(payload, "session_id")
+		}
+		return writeSessionStart("grok", id, cwd, grokStartKinds[stringFromMap(payload, "source")], stderr)
 	default:
 		return exitOK
 	}

@@ -75,6 +75,9 @@ func hookExtension(agent, hookPayload string, stderr io.Writer) int {
 	if !ok {
 		return exitOK
 	}
+	if kind, isStart := strings.CutPrefix(reason, "SessionStart:"); isStart {
+		return writeSessionStart(agent, stringFromMap(payload, "session_id"), cwd, kind, stderr)
+	}
 	if state == "" {
 		endSession(agent, sessionID, stderr)
 		return exitOK
@@ -83,7 +86,8 @@ func hookExtension(agent, hookPayload string, stderr io.Writer) int {
 }
 
 // matchPiEvent maps a Pi extension event to a state. An empty state with ok
-// means the session ended and its record should go.
+// means the session ended and its record should go, unless the reason is a
+// conversation start (SessionStart:<kind>), which records the conversation.
 //
 // agent_end is not the end of a turn (Pi may retry, compact or continue);
 // agent_settled is. Pi has no permission prompts of its own, so waiting
@@ -99,15 +103,29 @@ func matchPiEvent(event string, payload map[string]any) (state, reason string, o
 			return "done", "aborted", true
 		}
 		return "done", "agent-turn-complete", true
+	case "session_start":
+		// /new and /resume replace the session in the same process: the
+		// old one gets session_shutdown, then this fires with the new id
+		// before any prompt. reload keeps the session.
+		if kind := piStartKinds[stringFromMap(payload, "reason")]; kind != "" {
+			return "", "SessionStart:" + kind, true
+		}
 	case "session_shutdown":
-		// reload, new, resume and fork are followed by a new session_start
-		// in the same process; only quit ends the session.
-		if stringFromMap(payload, "reason") == "quit" {
+		// quit, new, resume and fork all leave this session; reload keeps
+		// it and is followed by a session_start for the same id.
+		if stringFromMap(payload, "reason") != "reload" {
 			return "", "", true
 		}
 	}
 	return "", "", false
 }
+
+// Pi's session_start reasons (0.65.0 and later), as start kinds.
+var piStartKinds = map[string]string{"startup": startStartup, "new": startNew, "fork": startNew, "resume": startResume}
+
+// Oh My Pi's session_switch reasons. Its /clear keeps the session and id, so
+// it starts no conversation.
+var ompSwitchKinds = map[string]string{"new": startNew, "fork": startNew, "resume": startResume}
 
 // matchOmpEvent maps an Oh My Pi extension event to a state, like
 // matchPiEvent. agent_end with willContinue is not a settle: an automatic
@@ -133,6 +151,15 @@ func matchOmpEvent(event string, payload map[string]any) (state, reason string, 
 			return "", "", false
 		}
 		return "done", "agent-turn-complete", true
+	case "session_start":
+		// Only at the initial load.
+		return "", "SessionStart:" + startStartup, true
+	case "session_switch":
+		// /new, /resume and fork, after the switch and before any prompt.
+		// The old session gets no end event.
+		if kind := ompSwitchKinds[stringFromMap(payload, "reason")]; kind != "" {
+			return "", "SessionStart:" + kind, true
+		}
 	case "session_shutdown":
 		return "", "", true
 	}

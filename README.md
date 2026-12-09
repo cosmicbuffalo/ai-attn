@@ -199,7 +199,7 @@ Install ai-attn hooks into an agent's config file. With no argument, auto-detect
 - `opencode` — appends the bundled plugin path to the `plugin` array in `~/.config/opencode/opencode.jsonc`
 - `cortex` — writes Claude-shaped hook entries into `~/.snowflake/cortex/hooks.json`, preserving other hooks
 - `muse` — installs the bundled plugin with `muse plugins install` and trusts it with `muse plugins approve`
-- `gemini` — writes `BeforeAgent`, `AfterTool`, `Notification` (`ToolPermission`), `AfterAgent`, and `SessionEnd` hooks into `~/.gemini/settings.json` (`$GEMINI_CLI_HOME/.gemini` when set), preserving other settings and hooks
+- `gemini` — writes `BeforeAgent`, `AfterTool`, `Notification` (`ToolPermission`), `AfterAgent`, `SessionEnd`, and `SessionStart` hooks into `~/.gemini/settings.json` (`$GEMINI_CLI_HOME/.gemini` when set), preserving other settings and hooks
 - `agy` — writes an `ai-attn` group with `PreInvocation`, `PostToolUse`, and `Stop` hooks into `~/.gemini/config/hooks.json`, preserving other groups. Antigravity has no permission or session-end event, so it reports only working and done
 - `copilot` — writes its own hooks file, `~/.copilot/hooks/ai-attn.json` (`$COPILOT_HOME/hooks`). Accurate waiting needs Copilot CLI 1.0.26 or later
 - `grok` — writes its own hooks file, `~/.grok/hooks/ai-attn.json` (`$GROK_HOME/hooks`). Grok also runs Claude Code's hooks by default; ai-attn records those as `grok` too

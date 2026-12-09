@@ -53,7 +53,11 @@ export default function (pi: any) {
   }
 
   pi.on("session_start", (_event: any, ctx: any) => {
-    remember(ctx);
+    void report("session_start", ctx);
+  });
+  // /new, /resume and fork switch the session in place; ctx names the new one.
+  pi.on("session_switch", (event: any, ctx: any) => {
+    void report("session_switch", ctx, { reason: event?.reason ?? "" });
   });
   pi.on("agent_start", (_event: any, ctx: any) => {
     void report("agent_start", ctx);

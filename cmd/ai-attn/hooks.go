@@ -148,18 +148,24 @@ func hookClaudeShaped(agent, hookPayload string, stderr io.Writer) int {
 		// `/clear` ends one conversation (its SessionEnd removes that
 		// record) and starts another under a new session_id in the same
 		// process; `/resume`, `--resume` and `--continue` switch the process
-		// to another conversation. Record the conversation the pane now runs
-		// at once, with an empty state, so consumers such as pmux learn it
-		// before its first prompt. Startup is skipped: a new conversation
-		// has nothing to report before its first prompt. Compact is skipped
-		// because it keeps the conversation and can fire in the middle of a
-		// turn, where an empty state would hide that the agent is working.
-		startSource := stringFromMap(payload, "source")
-		if startSource != "clear" && startSource != "resume" {
+		// to another conversation. Cortex Code reports its `/clear` as a
+		// startup, after the SessionEnd. Compact is skipped: it keeps the
+		// conversation and can fire in the middle of a turn, where an empty
+		// state would hide that the agent is working.
+		kind := ""
+		switch stringFromMap(payload, "source") {
+		case "clear":
+			kind = startNew
+		case "resume":
+			kind = startResume
+		case "startup":
+			kind = startStartup
+		}
+		if kind == "" || sessionID == "" {
 			return exitOK
 		}
 		state = ""
-		reason = "SessionStart:" + startSource
+		reason = "SessionStart:" + kind
 	default:
 		return exitOK
 	}

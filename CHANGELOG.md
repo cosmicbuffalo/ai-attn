@@ -14,10 +14,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   another one, it records that session id at once, with an empty state and
   reason `SessionStart:clear` or `SessionStart:resume`, so tools such as pmux
   can tell the pane now runs a different conversation before its first
-  prompt. The other sources (startup, compact) write nothing. The hook runs
+  prompt. A launch is recorded too, as `SessionStart:startup` (Cortex Code
+  reports its `/clear` this way); compact writes nothing. The hook runs
   synchronously, so its record always lands before the prompt that follows
   (`claude -c "..."` submits one within milliseconds). Run `ai-attn setup`
   to install the new hook.
+- The same conversation-start records for Gemini CLI (`SessionStart`),
+  GitHub Copilot CLI (`sessionStart`), Grok Build (`SessionStart`), Pi
+  (`session_start`) and Oh My Pi (`session_start`, `session_switch`), each
+  mapped to `SessionStart:clear`, `SessionStart:resume` or
+  `SessionStart:startup`. Rerun `ai-attn setup` for those agents. These are
+  built from each agent's source and documentation and not yet tested
+  against a live agent. Codex, OpenCode and Antigravity report nothing before
+  the next prompt.
+
+### Changed
+
+- Pi's `session_shutdown` for `/new`, `/resume` or a fork now ends the
+  session being left, instead of leaving its record until it expires. Only
+  `reload` keeps it.
 
 ### Fixed
 
