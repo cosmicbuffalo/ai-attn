@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-09
+
 ### Added
 
 - A Claude Code (and Cortex Code) `SessionStart` hook. When `/clear` starts
@@ -303,6 +305,7 @@ Initial public release.
 - CI pipeline with formatting, linting, and test checks
 - Automated multi-platform release builds via GitHub Actions
 
+[0.7.1]: https://github.com/cosmicbuffalo/ai-attn/releases/tag/v0.7.1
 [0.7.0]: https://github.com/cosmicbuffalo/ai-attn/releases/tag/v0.7.0
 [0.6.1]: https://github.com/cosmicbuffalo/ai-attn/releases/tag/v0.6.1
 [0.6.0]: https://github.com/cosmicbuffalo/ai-attn/releases/tag/v0.6.0
