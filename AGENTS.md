@@ -46,9 +46,9 @@ Wire ai-attn hooks into `~/.claude/settings.json` so that attention signals are 
 
 2. Ensure the top-level `"hooks"` key exists as an object. If it already exists, preserve all existing entries.
 
-3. For each of the following ten hook events, add the ai-attn command entry. If the event key already exists with other hook entries, **append** the ai-attn entry to the existing array — do not replace existing hooks. If an entry with the same command already exists for that event, skip it (do not duplicate).
+3. For each of the following twelve hook events, add the ai-attn command entry. If the event key already exists with other hook entries, **append** the ai-attn entry to the existing array — do not replace existing hooks. If an entry with the same command already exists for that event, skip it (do not duplicate).
 
-   Each entry uses the nested matcher format with `timeout: 10`. `UserPromptSubmit`, `PreToolUse`, and `PostToolUse` run synchronously (no `async` key) so their state writes always finish before `Stop`; an async tool-use write can land after `Stop` and leave a finished session stuck at "working". Every other event uses `async: true`:
+   Each entry uses the nested matcher format with `timeout: 10`. `SessionStart`, `UserPromptSubmit`, `PreToolUse`, and `PostToolUse` run synchronously (no `async` key) so their state writes always land in order (a `SessionStart` record before the prompt that follows it, and every in-turn write before `Stop`); an async tool-use write can land after `Stop` and leave a finished session stuck at "working". Every other event uses `async: true`:
 
    ```json
    {
@@ -74,11 +74,17 @@ Wire ai-attn hooks into `~/.claude/settings.json` so that attention signals are 
        "SessionEnd": [
          { "matcher": "", "hooks": [{ "type": "command", "command": "bash ~/.local/share/ai-attn/hooks/claude.sh", "timeout": 10, "async": true }] }
        ],
+       "SessionStart": [
+         { "matcher": "", "hooks": [{ "type": "command", "command": "bash ~/.local/share/ai-attn/hooks/claude.sh", "timeout": 10 }] }
+       ],
        "PreToolUse": [
          { "matcher": "", "hooks": [{ "type": "command", "command": "bash ~/.local/share/ai-attn/hooks/claude.sh", "timeout": 10 }] }
        ],
        "PostToolUse": [
          { "matcher": "", "hooks": [{ "type": "command", "command": "bash ~/.local/share/ai-attn/hooks/claude.sh", "timeout": 10 }] }
+       ],
+       "PostToolUseFailure": [
+         { "matcher": "", "hooks": [{ "type": "command", "command": "bash ~/.local/share/ai-attn/hooks/claude.sh", "timeout": 10, "async": true }] }
        ],
        "StopFailure": [
          { "matcher": "", "hooks": [{ "type": "command", "command": "bash ~/.local/share/ai-attn/hooks/claude.sh", "timeout": 10, "async": true }] }
@@ -259,10 +265,10 @@ Muse runs short-lived background reminder sessions during and after each turn, a
 
 Prefer `ai-attn setup <agent>` for these. To wire one by hand:
 
-- **Gemini CLI** (`gemini`): in `~/.gemini/settings.json` (`$GEMINI_CLI_HOME/.gemini` when set), add to the `hooks` object one group per event, in Claude's shape with `timeout` in milliseconds, each running `bash ~/.local/share/ai-attn/hooks/gemini.sh` with `"timeout": 10000`: `BeforeAgent`, `AfterTool`, `Notification` (with `"matcher": "ToolPermission"`), `AfterAgent`, and `SessionEnd`. Preserve existing hooks and settings.
+- **Gemini CLI** (`gemini`): in `~/.gemini/settings.json` (`$GEMINI_CLI_HOME/.gemini` when set), add to the `hooks` object one group per event, in Claude's shape with `timeout` in milliseconds, each running `bash ~/.local/share/ai-attn/hooks/gemini.sh` with `"timeout": 10000`: `BeforeAgent`, `AfterTool`, `Notification` (with `"matcher": "ToolPermission"`), `AfterAgent`, `SessionEnd`, and `SessionStart`. Preserve existing hooks and settings.
 - **Antigravity CLI** (`agy`): in `~/.gemini/config/hooks.json`, add a top-level group `"ai-attn": {"enabled": true, ...}` holding `PreInvocation`, `PostToolUse`, and `Stop`, each a list with one `{"type": "command", "command": "bash ~/.local/share/ai-attn/hooks/agy.sh <Event>", "timeout": 10}` (the event name is passed as an argument). Preserve other groups. Restart running agy sessions; hooks load at session start.
-- **GitHub Copilot CLI** (`copilot`): write `~/.copilot/hooks/ai-attn.json` (`$COPILOT_HOME/hooks`) as `{"version": 1, "hooks": {...}}`, with one entry `{"type": "command", "bash": "bash ~/.local/share/ai-attn/hooks/copilot.sh <event>", "timeoutSec": 10}` for each of `userPromptSubmitted`, `postToolUse`, `postToolUseFailure`, `notification` (add `"matcher": "permission_prompt|elicitation_dialog"`), `agentStop`, and `sessionEnd`.
-- **Grok Build** (`grok`): write `~/.grok/hooks/ai-attn.json` (`$GROK_HOME/hooks`) as `{"hooks": {...}}` in Claude's group shape, running `bash ~/.local/share/ai-attn/hooks/grok.sh` with `"timeout": 10` for `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `Notification` (`"matcher": "permission_prompt|elicitation_dialog"`; never leave it unfiltered, or Grok's `idle_prompt` turns every finished turn into "waiting"), `Stop`, `StopCancelled`, `StopFailure`, and `SessionEnd`.
+- **GitHub Copilot CLI** (`copilot`): write `~/.copilot/hooks/ai-attn.json` (`$COPILOT_HOME/hooks`) as `{"version": 1, "hooks": {...}}`, with one entry `{"type": "command", "bash": "bash ~/.local/share/ai-attn/hooks/copilot.sh <event>", "timeoutSec": 10}` for each of `userPromptSubmitted`, `postToolUse`, `postToolUseFailure`, `notification` (add `"matcher": "permission_prompt|elicitation_dialog"`), `agentStop`, `sessionEnd`, and `sessionStart`.
+- **Grok Build** (`grok`): write `~/.grok/hooks/ai-attn.json` (`$GROK_HOME/hooks`) as `{"hooks": {...}}` in Claude's group shape, running `bash ~/.local/share/ai-attn/hooks/grok.sh` with `"timeout": 10` for `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `Notification` (`"matcher": "permission_prompt|elicitation_dialog"`; never leave it unfiltered, or Grok's `idle_prompt` turns every finished turn into "waiting"), `Stop`, `StopCancelled`, `StopFailure`, `SessionEnd`, and `SessionStart`.
 - **Pi** (`pi`): copy `~/.local/share/ai-attn/plugins/pi/ai-attn.ts` to `~/.pi/agent/extensions/ai-attn.ts` (`$PI_CODING_AGENT_DIR/extensions`).
 - **Oh My Pi** (`omp`): copy `~/.local/share/ai-attn/plugins/omp/ai-attn.ts` to `~/.omp/agent/extensions/ai-attn.ts`.
 
@@ -272,6 +278,7 @@ Prefer `ai-attn setup <agent>` for these. To wire one by hand:
 - Grok runs Claude Code's hooks too (`[compat.claude]`). A Claude hook fired inside Grok (where `GROK_SESSION_ID` or `GROK_HOOK_EVENT` is set) is recorded as `grok`.
 - Antigravity has no permission, notification, or session-end event, so its records are only `working` or `done`. A `Stop` with `fullyIdle: false` (background tasks still running) is ignored.
 - Pi's `agent_end` is not the end of a turn; `agent_settled` is. Oh My Pi's `agent_end` with `willContinue` is likewise skipped.
+- A conversation start is recorded with an empty state and reason `SessionStart:clear` (a new conversation in a running process), `SessionStart:resume` (a switch to an existing one) or `SessionStart:startup` (the conversation a process launched with), so consumers learn which conversation a pane runs before its first prompt. Sources: Gemini's `SessionStart` (`clear`, `resume`, `startup`); Copilot's `sessionStart` (`new`, `resume`, `startup`; subagent sessions skipped); Grok's `SessionStart` (`new`, which also covers launch, and `load`); Pi's `session_start` (`new` and `fork`, `resume`, `startup`); Oh My Pi's `session_start` (launch) and `session_switch` (`new` and `fork`, `resume`). Oh My Pi's `/clear` keeps its session and id, so it starts nothing. Codex, OpenCode and Antigravity give no signal before the next prompt, whose records then carry the new id. Pi ends the session it leaves; Gemini ends it on `/clear`; Copilot, Grok and Oh My Pi leave the old record to expire.
 
 ## Post-Setup Verification
 

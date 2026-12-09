@@ -54,8 +54,10 @@ export default function (pi: any) {
     return writes;
   }
 
-  pi.on("session_start", (_event: any, ctx: any) => {
-    remember(ctx);
+  // Fires at launch and again, with the new id, when /new, /resume or a
+  // fork replaces the session.
+  pi.on("session_start", (event: any, ctx: any) => {
+    void report("session_start", ctx, { reason: event?.reason ?? "" });
   });
   pi.on("agent_start", (_event: any, ctx: any) => {
     void report("agent_start", ctx);

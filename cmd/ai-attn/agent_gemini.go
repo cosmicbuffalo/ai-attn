@@ -27,7 +27,14 @@ var geminiHookEvents = []struct{ event, matcher string }{
 	{"Notification", "ToolPermission"},
 	{"AfterAgent", ""},
 	{"SessionEnd", ""},
+	{"SessionStart", ""},
 }
+
+// Gemini's SessionStart sources. /clear (alias /new) fires SessionEnd with
+// reason clear for the old session, then SessionStart with source clear and
+// the new id, before any prompt. A /resume from the session browser fires no
+// hook; that switch shows at the resumed conversation's next turn.
+var geminiStartKinds = map[string]string{"clear": startNew, "resume": startResume, "startup": startStartup}
 
 // geminiHome is Gemini CLI's config directory. GEMINI_CLI_HOME replaces the
 // home directory it lives in.
@@ -72,6 +79,9 @@ func hookGemini(hookPayload string, stderr io.Writer) int {
 		// session's record is finished.
 		endSession("gemini", sessionID, stderr)
 		return exitOK
+	case "SessionStart":
+		kind := geminiStartKinds[stringFromMap(payload, "source")]
+		return writeSessionStart("gemini", stringFromMap(payload, "session_id"), cwd, kind, stderr)
 	default:
 		return exitOK
 	}

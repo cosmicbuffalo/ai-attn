@@ -154,6 +154,67 @@ func TestHookGrokLifecycle(t *testing.T) {
 	wantNoRecord(t, "grok", "k1")
 }
 
+// Every agent that reports a conversation start records it the same way: an
+// empty state and reason SessionStart:<kind>, whatever the agent calls it.
+func TestHookConversationStartsAcrossAgents(t *testing.T) {
+	cases := []struct {
+		name, agent, event, payload, id, reason string
+	}{
+		{"claude clear", "claude", "", `{"hook_event_name":"SessionStart","session_id":"s","source":"clear"}`, "s", "SessionStart:clear"},
+		{"claude resume", "claude", "", `{"hook_event_name":"SessionStart","session_id":"s","source":"resume"}`, "s", "SessionStart:resume"},
+		{"claude startup", "claude", "", `{"hook_event_name":"SessionStart","session_id":"s","source":"startup"}`, "s", "SessionStart:startup"},
+		{"gemini clear", "gemini", "", `{"hook_event_name":"SessionStart","session_id":"s","source":"clear"}`, "s", "SessionStart:clear"},
+		{"gemini resume", "gemini", "", `{"hook_event_name":"SessionStart","session_id":"s","source":"resume"}`, "s", "SessionStart:resume"},
+		{"copilot new", "copilot", "sessionStart", `{"sessionId":"s","source":"new"}`, "s", "SessionStart:clear"},
+		{"copilot resume", "copilot", "sessionStart", `{"sessionId":"s","source":"resume"}`, "s", "SessionStart:resume"},
+		{"copilot startup", "copilot", "sessionStart", `{"sessionId":"s","source":"startup"}`, "s", "SessionStart:startup"},
+		{"grok new", "grok", "", `{"hook_event_name":"SessionStart","sessionId":"s","source":"new"}`, "s", "SessionStart:clear"},
+		{"grok load", "grok", "", `{"hook_event_name":"SessionStart","sessionId":"s","source":"load"}`, "s", "SessionStart:resume"},
+		{"pi new", "pi", "", `{"event":"session_start","session_id":"s","reason":"new"}`, "s", "SessionStart:clear"},
+		{"pi fork", "pi", "", `{"event":"session_start","session_id":"s","reason":"fork"}`, "s", "SessionStart:clear"},
+		{"pi resume", "pi", "", `{"event":"session_start","session_id":"s","reason":"resume"}`, "s", "SessionStart:resume"},
+		{"pi startup", "pi", "", `{"event":"session_start","session_id":"s","reason":"startup"}`, "s", "SessionStart:startup"},
+		{"omp start", "omp", "", `{"event":"session_start","session_id":"s"}`, "s", "SessionStart:startup"},
+		{"omp new", "omp", "", `{"event":"session_switch","session_id":"s","reason":"new"}`, "s", "SessionStart:clear"},
+		{"omp resume", "omp", "", `{"event":"session_switch","session_id":"s","reason":"resume"}`, "s", "SessionStart:resume"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			withTempHome(t)
+			hook(t, c.agent, c.event, c.payload)
+			wantState(t, c.agent, c.id, "", c.reason)
+		})
+	}
+
+	// Starts that begin no conversation, or name none, write nothing.
+	none := []struct{ name, agent, event, payload string }{
+		{"claude compact", "claude", "", `{"hook_event_name":"SessionStart","session_id":"s","source":"compact"}`},
+		{"claude no id", "claude", "", `{"hook_event_name":"SessionStart","source":"clear"}`},
+		{"copilot subagent", "copilot", "sessionStart", `{"sessionId":"s","source":"new","agentId":"a1"}`},
+		{"grok subagent", "grok", "", `{"hook_event_name":"SessionStart","sessionId":"s","source":"new","subagentType":"explore"}`},
+		{"pi reload", "pi", "", `{"event":"session_start","session_id":"s","reason":"reload"}`},
+		{"omp unknown switch", "omp", "", `{"event":"session_switch","session_id":"s","reason":"other"}`},
+	}
+	for _, c := range none {
+		t.Run(c.name, func(t *testing.T) {
+			withTempHome(t)
+			hook(t, c.agent, c.event, c.payload)
+			wantNoRecord(t, c.agent, "s")
+		})
+	}
+}
+
+// Pi ends the session it leaves for /new, /resume or a fork; Oh My Pi's old
+// session gets no event and keeps its record until it expires.
+func TestHookPiNewSessionEndsTheOldOne(t *testing.T) {
+	withTempHome(t)
+	hook(t, "pi", "", `{"event":"agent_settled","session_id":"old","cwd":"/work"}`)
+	hook(t, "pi", "", `{"event":"session_shutdown","session_id":"old","reason":"new"}`)
+	wantNoRecord(t, "pi", "old")
+	hook(t, "pi", "", `{"event":"session_start","session_id":"new","reason":"new"}`)
+	wantState(t, "pi", "new", "", "SessionStart:clear")
+}
+
 func TestClaudeHookInsideGrokIsRecordedAsGrok(t *testing.T) {
 	withTempHome(t)
 	t.Setenv("GROK_SESSION_ID", "k2")
@@ -177,7 +238,7 @@ func TestHookPiLifecycle(t *testing.T) {
 	wantState(t, "pi", "pi1", "done", "aborted")
 	hook(t, "pi", "", p("agent_settled", `,"aborted":false`))
 	wantState(t, "pi", "pi1", "done", "agent-turn-complete")
-	// reload/new/resume/fork keep the process; only quit ends the session.
+	// reload keeps the session; quit, new, resume and fork leave it.
 	hook(t, "pi", "", p("session_shutdown", `,"reason":"reload"`))
 	wantState(t, "pi", "pi1", "done", "")
 	hook(t, "pi", "", p("session_shutdown", `,"reason":"quit"`))

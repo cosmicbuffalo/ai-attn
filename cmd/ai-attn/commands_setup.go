@@ -22,6 +22,7 @@ var claudeHookEvents = []string{
 	"UserPromptSubmit",
 	"ElicitationResult",
 	"SessionEnd",
+	"SessionStart",
 	"PreToolUse",
 	"PostToolUse",
 	"PostToolUseFailure",
@@ -33,7 +34,12 @@ var claudeHookEvents = []string{
 // PreToolUse write could land after Stop and leave a finished session stuck
 // at "working". Running these synchronously guarantees each write completes
 // before Claude moves on, so Stop is always the last write of a turn.
+// SessionStart is synchronous for the same reason: its empty-state record
+// for /clear or a resume must land before the UserPromptSubmit that follows,
+// which a launch with an initial prompt (`claude -c "..."`) fires within
+// milliseconds. Its hook prints nothing, so no context is added.
 var claudeSyncHookEvents = map[string]bool{
+	"SessionStart":     true,
 	"UserPromptSubmit": true,
 	"PreToolUse":       true,
 	"PostToolUse":      true,

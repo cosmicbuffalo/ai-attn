@@ -23,6 +23,33 @@ func hookScriptCommand(script string, args ...string) string {
 	return cmd
 }
 
+// Conversation starts. When an agent launches with, starts, or switches to a
+// conversation, ai-attn records that conversation at once, with an empty
+// state (nothing needs attention), so consumers such as pmux learn which
+// conversation a pane runs before its first prompt. The reason names the
+// kind of start, whatever the agent calls it:
+//
+//	SessionStart:clear    a new, empty conversation in a running process
+//	                      (/clear, /new)
+//	SessionStart:resume   a switch to an existing conversation (/resume,
+//	                      --resume, --continue)
+//	SessionStart:startup  the conversation a process launched with
+const (
+	startNew     = "clear"
+	startResume  = "resume"
+	startStartup = "startup"
+)
+
+// writeSessionStart records the start of conversation sessionID; kind is one
+// of the start constants, and "" writes nothing. Callers pass only an id the
+// agent supplied: a pane or ppid fallback names no conversation.
+func writeSessionStart(agent, sessionID, cwd, kind string, stderr io.Writer) int {
+	if kind == "" || sessionID == "" {
+		return exitOK
+	}
+	return writeHookState("", agent, sessionID, cwd, "SessionStart:"+kind, stderr)
+}
+
 // fallbackSessionID keys a record to the tmux pane, or failing that the
 // hook's parent process, when an agent's payload names no session.
 func fallbackSessionID(agent string) string {
