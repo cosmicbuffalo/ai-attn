@@ -14,8 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   another one, it records that session id at once, with an empty state and
   reason `SessionStart:clear` or `SessionStart:resume`, so tools such as pmux
   can tell the pane now runs a different conversation before its first
-  prompt. The other sources (startup, compact) write nothing. Run
-  `ai-attn setup` to install the new hook.
+  prompt. The other sources (startup, compact) write nothing. The hook runs
+  synchronously, so its record always lands before the prompt that follows
+  (`claude -c "..."` submits one within milliseconds). Run `ai-attn setup`
+  to install the new hook.
+
+### Fixed
+
+- The manual Claude Code wiring in AGENTS.md lists `PostToolUseFailure`, so
+  hand-wired hooks match what `ai-attn setup` installs.
 
 ## [0.7.0] - 2026-11-30
 
